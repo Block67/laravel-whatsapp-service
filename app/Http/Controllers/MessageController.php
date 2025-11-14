@@ -1,4 +1,3 @@
-
 <?php
 
 namespace App\Http\Controllers;
@@ -18,9 +17,13 @@ class MessageController extends Controller
         $this->nodeService = $nodeService;
     }
 
+    /*===========================================
+    =            SEND TEXT MESSAGE              =
+    ===========================================*/
     public function sendText(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'session_id' => 'required|string',
             'to' => 'required|string',
             'message' => 'required|string'
         ]);
@@ -35,9 +38,13 @@ class MessageController extends Controller
         ]);
     }
 
+    /*===========================================
+    =            SEND IMAGE                     =
+    ===========================================*/
     public function sendImage(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'session_id' => 'required|string',
             'to' => 'required|string',
             'image' => 'required|string',
             'caption' => 'nullable|string'
@@ -54,9 +61,13 @@ class MessageController extends Controller
         ]);
     }
 
+    /*===========================================
+    =            SEND VIDEO                     =
+    ===========================================*/
     public function sendVideo(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'session_id' => 'required|string',
             'to' => 'required|string',
             'video' => 'required|string',
             'caption' => 'nullable|string'
@@ -73,9 +84,13 @@ class MessageController extends Controller
         ]);
     }
 
+    /*===========================================
+    =            SEND AUDIO                     =
+    ===========================================*/
     public function sendAudio(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'session_id' => 'required|string',
             'to' => 'required|string',
             'audio' => 'required|string'
         ]);
@@ -90,9 +105,13 @@ class MessageController extends Controller
         ]);
     }
 
+    /*===========================================
+    =            SEND DOCUMENT                  =
+    ===========================================*/
     public function sendDocument(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'session_id' => 'required|string',
             'to' => 'required|string',
             'document' => 'required|string',
             'filename' => 'nullable|string'
@@ -109,9 +128,13 @@ class MessageController extends Controller
         ]);
     }
 
+    /*===========================================
+    =            SEND CONTACT                   =
+    ===========================================*/
     public function sendContact(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'session_id' => 'required|string',
             'to' => 'required|string',
             'contact' => 'required|array'
         ]);
@@ -126,15 +149,27 @@ class MessageController extends Controller
         ]);
     }
 
+    /*===========================================
+    =          SEND MESSAGE CORE LOGIC          =
+    ===========================================*/
     protected function sendMessage(Request $request, $type, $data)
     {
-        $accessToken = $request->header('X-Access-Token');
+        // User authenticated by API key
+        $user = $request->get('auth_user');
 
-        if (!$accessToken) {
-            return response()->json(['error' => 'Access Token manquant'], 401);
+        if (!$user) {
+            return response()->json(['error' => 'Utilisateur non authentifié'], 401);
         }
 
-        $session = Session::where('access_token', $accessToken)->first();
+        // session_id required
+        if (!$request->session_id) {
+            return response()->json(['error' => 'session_id manquant'], 422);
+        }
+
+        // Find user session
+        $session = Session::where('user_id', $user->id)
+            ->where('session_id', $request->session_id)
+            ->first();
 
         if (!$session) {
             return response()->json(['error' => 'Session non trouvée'], 404);
@@ -144,7 +179,7 @@ class MessageController extends Controller
             return response()->json(['error' => 'Session non connectée'], 400);
         }
 
-        $user = $session->user;
+        // Rate limit check
         $today = now()->startOfDay();
         $messagesCount = MessageLog::whereHas('session', function($q) use ($user) {
             $q->where('user_id', $user->id);
@@ -156,10 +191,20 @@ class MessageController extends Controller
             ], 429);
         }
 
-        $result = $this->nodeService->sendMessage($session->session_id, $type, $data);
+        // Send message through Node and include session_id in payload
+        $payload = array_merge($data, [
+            'session_id' => $session->session_id
+        ]);
+
+        $result = $this->nodeService->sendMessage(
+            $session->session_id,
+            $type,
+            $payload
+        );
 
         $status = isset($result['error']) ? 'failed' : 'sent';
 
+        // Log message
         MessageLog::create([
             'session_id' => $session->id,
             'to' => $data['to'],
@@ -171,6 +216,9 @@ class MessageController extends Controller
         return response()->json($result);
     }
 
+    /*===========================================
+    =                  STATS                    =
+    ===========================================*/
     public function getStats(Request $request)
     {
         $user = $request->get('auth_user');

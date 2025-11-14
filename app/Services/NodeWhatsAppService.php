@@ -13,6 +13,9 @@ class NodeWhatsAppService
         $this->baseUrl = env('NODE_WHATSAPP_URL', 'http://localhost:3000');
     }
 
+    /*===========================================
+    =            CREATE SESSION                 =
+    ===========================================*/
     public function createSession($sessionId)
     {
         try {
@@ -26,6 +29,9 @@ class NodeWhatsAppService
         }
     }
 
+    /*===========================================
+    =            GET QR CODE                     =
+    ===========================================*/
     public function getQR($sessionId)
     {
         try {
@@ -36,6 +42,9 @@ class NodeWhatsAppService
         }
     }
 
+    /*===========================================
+    =            GET SESSION STATUS             =
+    ===========================================*/
     public function getStatus($sessionId)
     {
         try {
@@ -46,6 +55,9 @@ class NodeWhatsAppService
         }
     }
 
+    /*===========================================
+    =            DELETE SESSION                  =
+    ===========================================*/
     public function deleteSession($sessionId)
     {
         try {
@@ -55,14 +67,19 @@ class NodeWhatsAppService
         }
     }
 
+    /*===========================================
+    =            SEND MESSAGE                    =
+    ===========================================*/
     public function sendMessage($sessionId, $type, $data)
     {
         try {
-            $response = Http::timeout(30)->post("{$this->baseUrl}/message/send", [
+            // Fusionner session_id, type et data au même niveau
+            $payload = array_merge($data, [
                 'session_id' => $sessionId,
-                'type' => $type,
-                'data' => $data
+                'type' => $type
             ]);
+
+            $response = Http::timeout(30)->post("{$this->baseUrl}/message/send", $payload);
 
             return $response->json();
         } catch (\Exception $e) {
