@@ -181,7 +181,7 @@ class MessageController extends Controller
 
         // Rate limit check
         $today = now()->startOfDay();
-        $messagesCount = MessageLog::whereHas('session', function($q) use ($user) {
+        $messagesCount = MessageLog::whereHas('session', function ($q) use ($user) {
             $q->where('user_id', $user->id);
         })->whereDate('created_at', $today)->count();
 
@@ -224,7 +224,7 @@ class MessageController extends Controller
         $user = $request->get('auth_user');
         $today = now()->startOfDay();
 
-        $todayCount = MessageLog::whereHas('session', function($q) use ($user) {
+        $todayCount = MessageLog::whereHas('session', function ($q) use ($user) {
             $q->where('user_id', $user->id);
         })->whereDate('created_at', $today)->count();
 
