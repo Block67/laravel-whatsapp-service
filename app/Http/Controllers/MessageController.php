@@ -175,9 +175,9 @@ class MessageController extends Controller
             return response()->json(['error' => 'Session non trouvée'], 404);
         }
 
-        if ($session->status !== 'connected') {
-            return response()->json(['error' => 'Session non connectée'], 400);
-        }
+        //if ($session->status !== 'connected') {
+        //  return response()->json(['error' => 'Session non connectée'], 400);
+        //}
 
         // Rate limit check
         $today = now()->startOfDay();
